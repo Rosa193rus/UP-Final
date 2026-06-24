@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Тест-система (УП) с SQLite</title>
+    <script src="https://unpkg.com/sql.js@1.8.0/dist/sql-wasm.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            transition: background 0.3s, color 0.3s, border-color 0.3s;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f2f2f7;
+            color: #1c1c1e;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        body.dark {
+            background: #1c1c1e;
+            color: #f2f2f7;
+        }
+        .container {
+            max-width: 960px;
+            width: 100%;
+            background: #ffffff;
+            border-radius: 28px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.08);
+            padding: 40px 35px;
+            transition: background 0.3s;
+        }
+        body.dark .container {
+            background: #2c2c2e;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .header h1 {
+            font-weight: 600;
+            font-size: 28px;
+            letter-spacing: -0.5px;
+        }
+        .theme-toggle,
+        .logout-btn {
+            background: none;
+            border: 1px solid #d1d1d6;
+            border-radius: 30px;
+            padding: 8px 18px;
+            font-size: 14px;
+            font-weight: 500;
+            color: inherit;
+            cursor: pointer;
+        }
+        body.dark .theme-toggle,
+        body.dark .logout-btn {
+            border-color: #3a3a3c;
+        }
+        .theme-toggle:hover,
+        .logout-btn:hover {
+            background: rgba(0, 122, 255, 0.1);
+        }
+        .hidden {
+            display: none !important;
+        }
+        .btn {
+            display: inline-block;
+            background: #007aff;
+            color: white;
+            border: none;
+            border-radius: 14px;
+            padding: 14px 28px;
+            font-size: 17px;
+            font-weight: 500;
+            cursor: pointer;
+            text-align: center;
+            width: 100%;
+        }
+        .btn:hover {
+            background: #0066d9;
+        }
+        .btn-secondary {
+            background: #f2f2f7;
+            color: #1c1c1e;
+        }
+        body.dark .btn-secondary {
+            background: #3a3a3c;
+            color: #f2f2f7;
+        }
+        .btn-secondary:hover {
+            background: #e5e5ea;
+        }
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 14px;
+            width: auto;
+        }
+        .btn-danger {
+            background: #ff3b30;
+        }
+        .btn-danger:hover {
+            background: #d70015;
+        }
+        .btn-success {
+            background: #34c759;
+        }
+        .btn-success:hover {
+            background: #28a745;
+        }
+        .btn-info {
+            background: #5856d6;
+        }
+        .btn-info:hover {
+            background: #4846b6;
+        }
+        .btn-export {
+            background: #8e8e93;
+            color: white;
+        }
+        .btn-export:hover {
+            background: #6e6e73;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            font-weight: 500;
+            font-size: 15px;
+            margin-bottom: 6px;
+            color: #3a3a3c;
+        }
+        body.dark .form-group label {
+            color: #a1a1a6;
+        }
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 14px 18px;
+            border-radius: 14px;
+            border: 1px solid #e5e5ea;
+            background: #f8f8fc;
+            font-size: 16px;
+            color: inherit;
+            outline: none;
+            font-family: inherit;
+        }
+        body.dark .form-group input,
+        body.dark .form-group textarea {
+            background: #3a3a3c;
+            border-color: #4a4a4c;
+            color: #f2f2f7;
+        }
+        .form-group input:focus,
+        .form-group textarea:focus {
+            border-color: #007aff;
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.15);
+        }
+        body.dark .form-group input:focus,
+        body.dark .form-group textarea:focus {
+            background: #2c2c2e;
+            border-color: #0a84ff;
+        }
+        .error-text {
+            color: #ff3b30;
+            margin-top: 12px;
+        }
+        .mt-20 {
+            margin-top: 20px;
+        }
+        .text-center {
+            text-align: center;
+        }
+        .welcome-box {
+            text-align: center;
+            padding: 30px 0;
+        }
+        .welcome-box h2 {
+            font-weight: 600;
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+        .role-buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 30px;
+        }
+        .role-buttons .btn {
+            width: 200px;
+        }
+        .test-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+        .test-card {
+            background: #f8f8fc;
+            border-radius: 18px;
+            padding: 20px;
+            border: 1px solid #e5e5ea;
+            cursor: pointer;
+            transition: 0.2s;
+            text-align: center;
+        }
+        body.dark .test-card {
+            background: #3a3a3c;
+            border-color: #4a4a4c;
+        }
+        .test-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
+        }
+        .test-card h4 {
+            font-weight: 500;
+            margin-bottom: 6px;
+        }
+        .test-card p {
+            font-size: 14px;
+            color: #8e8e93;
+        }
+        .test-card.locked {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+        .test-card .status {
+            font-size: 12px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-top: 8px;
+        }
+        .status.passed {
+            background: #34c759;
+            color: #fff;
+        }
+        .status.failed {
+            background: #ff3b30;
+            color: #fff;
+        }
+        .status.default {
+            background: #8e8e93;
+            color: #fff;
+        }
+        .question-card {
+            background: #f8f8fc;
+            border-radius: 18px;
+            padding: 20px 24px;
+            margin-bottom: 16px;
+            border: 1px solid #e5e5ea;
+        }
+        body.dark .question-card {
+            background: #3a3a3c;
+            border-color: #4a4a4c;
+        }
+        .question-text {
+            font-weight: 500;
+            font-size: 17px;
+            margin-bottom: 12px;
+        }
+        .options label {
+            display: block;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: #fff;
+            border: 1px solid #e5e5ea;
+            margin-bottom: 8px;
+            cursor: pointer;
+        }
+        body.dark .options label {
+            background: #2c2c2e;
+            border-color: #4a4a4c;
+        }
+        .options label:hover {
+            background: #e9e9ed;
+        }
+        body.dark .options label:hover {
+            background: #4a4a4c;
+        }
+        .options input[type="radio"] {
+            margin-right: 12px;
+            transform: scale(1.2);
+            accent-color: #007aff;
+        }
+        .options label.selected {
+            border-color: #007aff;
+            background: #e9f0ff;
+        }
+        body.dark .options label.selected {
+            background: #1c3a5a;
+        }
+        .result-score {
+            font-size: 48px;
+            font-weight: 700;
+            letter-spacing: -2px;
+            color: #007aff;
+        }
+        .result-detail {
+            background: #f8f8fc;
+            border-radius: 18px;
+            padding: 20px;
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        body.dark .result-detail {
+            background: #3a3a3c;
+        }
+        .result-detail-item {
+            padding: 8px 0;
+            border-bottom: 1px solid #e5e5ea;
+        }
+        body.dark .result-detail-item {
+            border-color: #4a4a4c;
+        }
+        .correct {
+            color: #34c759;
+        }
+        .wrong {
+            color: #ff3b30;
+        }
+        .stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 15px;
+        }
+        .stats-table th {
+            text-align: left;
+            padding: 12px 8px;
+            border-bottom: 2px solid #d1d1d6;
+            font-weight: 600;
+        }
+        .stats-table td {
+            padding: 12px 8px;
+            border-bottom: 1px solid #e5e5ea;
+        }
+        body.dark .stats-table th {
+            border-color: #4a4a4c;
+        }
+        body.dark .stats-table td {
+            border-color: #3a3a3c;
+        }
+        .stats-table .delete-btn {
+            background: #ff3b30;
+            color: #fff;
+            border: 0;
+            border-radius: 8px;
+            padding: 4px 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .stats-table .detail-btn {
+            background: #5856d6;
+            color: #fff;
+            border: 0;
+            border-radius: 8px;
+            padding: 4px 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .student-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 8px 16px;
+            font-weight: 500;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn.active {
+            border-bottom-color: #007aff;
+            color: #007aff;
+        }
+        body.dark .tab-btn.active {
+            color: #0a84ff;
+        }
+        .flex {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .history-item {
+            background: #f8f8fc;
+            border-radius: 18px;
+            padding: 16px 20px;
+            margin-bottom: 12px;
+            border: 1px solid #e5e5ea;
+            color: #1c1c1e;
+        }
+        body.dark .history-item {
+            background: #3a3a3c;
+            border-color: #4a4a4c;
+            color: #f2f2f7;
+        }
+        .history-item strong {
+            color: inherit;
+        }
+        .history-item .details {
+            font-size: 15px;
+            margin-top: 4px;
+            color: #555;
+        }
+        body.dark .history-item .details {
+            color: #b0b0b8;
+        }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-overlay.show {
+            display: flex;
+        }
+        .modal-box {
+            background: #fff;
+            border-radius: 28px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        body.dark .modal-box {
+            background: #2c2c2e;
+        }
+        .modal-box h3 {
+            margin-bottom: 20px;
+        }
+        .modal-box .btn {
+            margin-top: 10px;
+        }
+        @media (max-width: 600px) {
+            .container {
+                padding: 24px 16px;
+            }
+            .header h1 {
+                font-size: 22px;
+            }
+            .result-score {
+                font-size: 36px;
+            }
+            .role-buttons .btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="app">
+        <header class="header">
+            <h1>📚 Тест-система</h1>
+            <div>
+                <button class="theme-toggle" id="themeToggle">🌙 Тёмная</button>
+                <button class="logout-btn hidden" id="logoutBtn">Выйти</button>
+            </div>
+        </header>
+
+        <div id="welcomeScreen">
+            <div class="welcome-box">
+                <h2>Добро пожаловать!</h2>
+                <p>Выберите свою роль</p>
+                <div class="role-buttons">
+                    <button class="btn" id="studentRoleBtn">👨‍🎓 Студент</button>
+                    <button class="btn btn-secondary" id="teacherRoleBtn">👨‍🏫 Учитель</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="studentRegScreen" class="hidden">
+            <h2>Регистрация студента</h2>
+            <div class="form-group"><label>ФИО</label><input type="text" id="studentName" placeholder="Иванов Иван Иванович"></div>
+            <div class="form-group"><label>Группа</label><input type="text" id="studentGroup" placeholder="ИС-21"></div>
+            <button class="btn" id="registerStudentBtn">Далее →</button>
+            <button class="btn btn-secondary mt-20" id="backFromRegBtn">← Назад</button>
+            <div id="regError" class="error-text"></div>
+        </div>
+
+        <div id="studentMainScreen" class="hidden">
+            <div class="student-header">
+                <span id="studentGreeting">Привет, Иван (ИС-21)</span>
+                <div>
+                    <button class="btn-small btn-secondary" id="studentHistoryBtn">📋 История</button>
+                    <button class="btn-small btn-secondary" id="studentMessagesBtn">💬 Мои сообщения</button>
+                    <button class="btn-small btn-secondary" id="studentMessageBtn">✉️ Написать учителю</button>
+                </div>
+            </div>
+            <h3>Доступные тесты</h3>
+            <div id="testList" class="test-grid"></div>
+        </div>
+
+        <div id="testScreen" class="hidden">
+            <div class="flex" style="justify-content:space-between;margin-bottom:20px;">
+                <span id="testTitle" style="font-weight:500;"></span>
+                <span id="testTimer" style="font-weight:500;color:#007aff;">⏱ 0:00</span>
+            </div>
+            <div id="questionsContainer"></div>
+            <button class="btn" id="submitTestBtn">✅ Завершить тест</button>
+        </div>
+
+        <div id="resultScreen" class="hidden">
+            <h2>Результат</h2>
+            <div id="resultContent"></div>
+            <button class="btn btn-secondary mt-20" id="backToStudentBtn">🏠 На главную</button>
+        </div>
+
+        <div id="studentHistoryScreen" class="hidden">
+            <h2>Моя история</h2>
+            <div id="historyList"></div>
+            <button class="btn btn-secondary mt-20" id="backFromHistoryBtn">← Назад</button>
+        </div>
+
+        <div id="studentMessagesScreen" class="hidden">
+            <h2>💬 Мои сообщения учителю</h2>
+            <div id="studentMessagesList"></div>
+            <button class="btn btn-secondary mt-20" id="backFromMessagesBtn">← Назад</button>
+        </div>
+
+        <div id="teacherLoginScreen" class="hidden">
+            <h2>Вход для учителя</h2>
+            <div class="form-group"><label>Логин</label><input type="text" id="teacherLogin" value="teacher"></div>
+            <div class="form-group"><label>Пароль</label><input type="password" id="teacherPassword" value="teacher123"></div>
+            <button class="btn" id="teacherLoginBtn">Войти</button>
+            <button class="btn btn-secondary mt-20" id="backFromTeacherLoginBtn">← Назад</button>
+            <div id="teacherLoginError" class="error-text"></div>
+        </div>
+
+        <div id="teacherPanelScreen" class="hidden">
+            <h2>👨‍🏫 Панель учителя</h2>
+            <div class="flex" style="margin-bottom:20px;">
+                <button class="tab-btn active" data-tab="results">Результаты</button>
+                <button class="tab-btn" data-tab="messages">Сообщения</button>
+            </div>
+            <div id="teacherContent"></div>
+        </div>
+
+        <!-- Модальное окно для отправки сообщения учителю -->
+        <div class="modal-overlay" id="messageModal">
+            <div class="modal-box">
+                <h3>✉️ Написать учителю</h3>
+                <div class="form-group">
+                    <label>Тема</label>
+                    <input type="text" id="msgSubject" placeholder="Краткая тема">
+                </div>
+                <div class="form-group">
+                    <label>Сообщение</label>
+                    <textarea id="msgText" rows="4" placeholder="Введите текст..."></textarea>
+                </div>
+                <div class="flex" style="justify-content:flex-end; gap:10px;">
+                    <button class="btn-secondary btn-small" id="msgCancel">Отмена</button>
+                    <button class="btn-success btn-small" id="msgSend">Отправить</button>
+                </div>
+                <div id="msgError" class="error-text"></div>
+            </div>
+        </div>
+
+        <!-- Модальное окно для просмотра деталей результата -->
+        <div class="modal-overlay" id="detailModal">
+            <div class="modal-box">
+                <h3>Детали ответов</h3>
+                <div id="detailContent"></div>
+                <button class="btn-secondary btn-small" id="detailClose">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ======================================================================
+        // 1. ИНИЦИАЛИЗАЦИЯ SQLite
+        // ======================================================================
+        let db;
+        let dbReady = false;
+
+        async function initDB() {
+            try {
+                const SQL = await initSqlJs({
+                    locateFile: file => `https://unpkg.com/sql.js@1.8.0/dist/${file}`
+                });
+                db = new SQL.Database();
+
+                db.run(`CREATE TABLE IF NOT EXISTS students (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    group_name TEXT NOT NULL
+                )`);
+                db.run(`CREATE TABLE IF NOT EXISTS results (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    student_id TEXT NOT NULL,
+                    test_id TEXT NOT NULL,
+                    test_title TEXT NOT NULL,
+                    date TEXT NOT NULL,
+                    correct INTEGER NOT NULL,
+                    total INTEGER NOT NULL,
+                    percent INTEGER NOT NULL,
+                    passed INTEGER NOT NULL,
+                    time_seconds INTEGER NOT NULL,
+                    details_json TEXT NOT NULL
+                )`);
+                db.run(`CREATE TABLE IF NOT EXISTS messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    student_id TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    text TEXT NOT NULL,
+                    date TEXT NOT NULL,
+                    read INTEGER DEFAULT 0
+                )`);
+
+                const saved = localStorage.getItem('sqlite_db');
+                if (saved) {
+                    try {
+                        const bytes = new Uint8Array(JSON.parse(saved));
+                        db = new SQL.Database(bytes);
+                    } catch (e) {
+                        console.warn('Сохранённая БД повреждена, создаём новую.');
+                        localStorage.removeItem('sqlite_db');
+                    }
+                }
+                dbReady = true;
+                console.log('SQLite инициализирована');
+                return db;
+            } catch (e) {
+                console.error('Ошибка инициализации SQLite:', e);
+                alert('Ошибка загрузки базы данных. Попробуйте перезагрузить страницу.');
+            }
+        }
+
+        function saveDB() {
+            if (!dbReady) return;
+            const data = db.export();
+            const bytes = Array.from(data);
+            localStorage.setItem('sqlite_db', JSON.stringify(bytes));
+        }
+
+        function loadStudents() {
+            if (!dbReady) return [];
+            try {
+                const result = db.exec("SELECT * FROM students");
+                return result.length ? result[0].values.map(row => ({ id: row[0], name: row[1], group: row[2] })) : [];
+            } catch (e) { console.error(e); return []; }
+        }
+
+        function addStudent(id, name, group) {
+            if (!dbReady) return;
+            db.run("INSERT OR IGNORE INTO students VALUES (?, ?, ?)", [id, name, group]);
+            saveDB();
+        }
+
+        function loadResults() {
+            if (!dbReady) return [];
+            try {
+                const result = db.exec("SELECT * FROM results");
+                return result.length ? result[0].values.map(row => ({
+                    studentId: row[1],
+                    testId: row[2],
+                    testTitle: row[3],
+                    date: row[4],
+                    correct: row[5],
+                    total: row[6],
+                    percent: row[7],
+                    passed: !!row[8],
+                    timeSeconds: row[9],
+                    detailsJson: row[10]
+                })) : [];
+            } catch (e) { console.error(e); return []; }
+        }
+
+        function addResult(result) {
+            if (!dbReady) return;
+            db.run(`INSERT INTO results 
+                (student_id, test_id, test_title, date, correct, total, percent, passed, time_seconds, details_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [result.studentId, result.testId, result.testTitle, result.date,
+                    result.correct, result.total, result.percent, result.passed ? 1 : 0,
+                    result.timeSeconds, result.detailsJson
+                ]);
+            saveDB();
+        }
+
+        function deleteResult(studentId, date) {
+            if (!dbReady) return;
+            db.run("DELETE FROM results WHERE student_id = ? AND date = ?", [studentId, date]);
+            saveDB();
+        }
+
+        // ---------- Сообщения ----------
+        function loadMessages() {
+            if (!dbReady) return [];
+            try {
+                const result = db.exec("SELECT * FROM messages ORDER BY date DESC");
+                return result.length ? result[0].values.map(row => ({
+                    id: row[0],
+                    studentId: row[1],
+                    subject: row[2],
+                    text: row[3],
+                    date: row[4],
+                    read: !!row[5]
+                })) : [];
+            } catch (e) { console.error(e); return []; }
+        }
+
+        function addMessage(studentId, subject, text) {
+            if (!dbReady) {
+                console.warn('db не готова, сообщение не сохранено');
+                return false;
+            }
+            try {
+                const date = new Date().toISOString();
+                db.run("INSERT INTO messages (student_id, subject, text, date, read) VALUES (?, ?, ?, ?, 0)",
+                    [studentId, subject, text, date]);
+                saveDB();
+                console.log('✅ Сообщение сохранено в SQLite');
+                return true;
+            } catch (e) {
+                console.error('Ошибка при сохранении сообщения в SQLite:', e);
+                return false;
+            }
+        }
+
+        function markMessageRead(id) {
+            if (!dbReady) return;
+            db.run("UPDATE messages SET read = 1 WHERE id = ?", [id]);
+            saveDB();
+        }
+
+        function deleteMessage(id) {
+            if (!dbReady) return;
+            db.run("DELETE FROM messages WHERE id = ?", [id]);
+            saveDB();
+        }
+
+        // Fallback-сохранение в localStorage
+        function saveMessageFallback(studentId, subject, text) {
+            try {
+                const messages = JSON.parse(localStorage.getItem('messages_fallback') || '[]');
+                messages.push({
+                    id: Date.now(),
+                    studentId: studentId,
+                    subject: subject,
+                    text: text,
+                    date: new Date().toISOString(),
+                    read: 0
+                });
+                localStorage.setItem('messages_fallback', JSON.stringify(messages));
+                console.log('💾 Сообщение сохранено в localStorage (fallback)');
+                return true;
+            } catch (e) {
+                console.error('Ошибка сохранения fallback:', e);
+                return false;
+            }
+        }
+
+        function loadFallbackMessages() {
+            try {
+                const data = localStorage.getItem('messages_fallback');
+                return data ? JSON.parse(data) : [];
+            } catch (e) { return []; }
+        }
+
+        function syncFallbackMessages() {
+            if (!dbReady) return;
+            const messages = loadFallbackMessages();
+            if (messages.length === 0) return;
+            for (const msg of messages) {
+                try {
+                    const date = msg.date || new Date().toISOString();
+                    db.run("INSERT INTO messages (student_id, subject, text, date, read) VALUES (?, ?, ?, ?, ?)",
+                        [msg.studentId, msg.subject, msg.text, date, msg.read || 0]);
+                } catch (e) {
+                    console.error('Ошибка синхронизации fallback-сообщения:', msg, e);
+                }
+            }
+            localStorage.removeItem('messages_fallback');
+            saveDB();
+            console.log('✅ Fallback-сообщения синхронизированы с SQLite');
+        }
+
+        // ======================================================================
+        // 2. ДАННЫЕ ТЕСТОВ
+        // ======================================================================
+        const TESTS = [{
+            id: 'it',
+            title: 'IT-сфера',
+            questions: [
+                { q: "Что такое HTML?", opts: ["Язык программирования", "Язык разметки гипертекста", "База данных",
+                        "Протокол"
+                    ], a: 1 },
+                { q: "Какая команда в Git создаёт новую ветку?", opts: ["git branch", "git checkout -b", "git clone",
+                        "git commit"
+                    ], a: 1 },
+                { q: "Что такое CSS?", opts: ["Язык стилей", "Язык программирования", "СУБД", "Фреймворк"], a: 0 },
+                { q: "Какой метод HTTP используется для получения данных?", opts: ["GET", "POST", "PUT", "DELETE"],
+                    a: 0 },
+                { q: "Что такое SQL?", opts: ["Язык запросов к БД", "Протокол", "ОС", "Библиотека"], a: 0 },
+                { q: "Какая функция выводит данные в консоль JavaScript?", opts: ["console.log()", "print()", "alert()",
+                        "document.write()"
+                    ], a: 0 },
+                { q: "Что такое API?", opts: ["Интерфейс программирования", "Программа", "База данных", "Протокол"],
+                    a: 0 },
+                { q: "Какое расширение у файлов JavaScript?", opts: [".js", ".java", ".script", ".javascript"], a: 0 },
+                { q: "Что такое Git?", opts: ["Система контроля версий", "Язык", "СУБД", "Хостинг"], a: 0 },
+                { q: "Что такое DOM?", opts: ["Объектная модель документа", "База данных", "Протокол", "Фреймворк"],
+                    a: 0 }
+            ]
+        }, {
+            id: 'hardware',
+            title: 'Комплектующие ПК',
+            questions: [
+                { q: "Что такое процессор?", opts: ["Устройство обработки данных", "Память", "Блок питания",
+                        "Видеокарта"
+                    ], a: 0 },
+                { q: "Для чего нужна оперативная память?", opts: ["Временное хранение данных", "Постоянное хранение",
+                        "Обработка графики", "Сеть"
+                    ], a: 0 },
+                { q: "Что такое SSD?", opts: ["Твердотельный накопитель", "Жёсткий диск", "Оперативная память",
+                        "Видеокарта"
+                    ], a: 0 },
+                { q: "Какой интерфейс используется для подключения видеокарты?", opts: ["PCIe", "SATA", "USB", "HDMI"],
+                    a: 0 },
+                { q: "Что такое материнская плата?", opts: ["Основная плата ПК", "Блок питания", "Процессор", "Память"],
+                    a: 0 },
+                { q: "Для чего нужен блок питания?", opts: ["Подача электричества", "Обработка данных", "Хранение данных",
+                        "Вывод изображения"
+                    ], a: 0 },
+                { q: "Что такое BIOS?", opts: ["Базовая система ввода-вывода", "Операционная система", "Драйвер",
+                        "Утилита"
+                    ], a: 0 },
+                { q: "Какой тип памяти используется в SSD?", opts: ["Флеш-память", "Магнитная", "Оптическая", "Оперативная"],
+                    a: 0 },
+                { q: "Что такое частота процессора?", opts: ["Количество операций в секунду", "Объём кэша", "Напряжение",
+                        "Потребляемая мощность"
+                    ], a: 0 },
+                { q: "Что такое видеокарта?", opts: ["Устройство для вывода графики", "Процессор", "Память", "Сетевая карта"],
+                    a: 0 }
+            ]
+        }, {
+            id: 'programming',
+            title: 'Языки программирования',
+            questions: [
+                { q: "Какой символ используется для комментария в Python?", opts: ["#", "//", "/*", "--"], a: 0 },
+                { q: "Какое ключевое слово для объявления переменной в JS?", opts: ["let", "var", "const", "все выше"],
+                    a: 3 },
+                { q: "Какой язык используется для написания стилей?", opts: ["CSS", "HTML", "JavaScript", "Python"],
+                    a: 0 },
+                { q: "Что такое класс в ООП?", opts: ["Шаблон объекта", "Функция", "Переменная", "Массив"], a: 0 },
+                { q: "Что такое наследование?", opts: ["Механизм ООП", "Тип данных", "Цикл", "Условный оператор"],
+                a: 0 },
+                { q: "Какой оператор сравнения в Python?", opts: ["==", "=", "===", "<>"], a: 0 },
+                { q: "Что такое функция?", opts: ["Блок кода", "Переменная", "Класс", "Массив"], a: 0 },
+                { q: "Какое расширение у файлов Python?", opts: [".py", ".python", ".p", ".pyc"], a: 0 },
+                { q: "Что такое цикл for?", opts: ["Повторение действий", "Условие", "Тип данных", "Функция"], a: 0 },
+                { q: "Что такое массив?", opts: ["Упорядоченный набор", "Функция", "Условный оператор", "Тип данных"],
+                    a: 0 }
+            ]
+        }];
+
+        // ======================================================================
+        // 3. ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ И ЭЛЕМЕНТЫ DOM
+        // ======================================================================
+        let curUser = null;
+        let curTest = null;
+        let curQuestions = [];
+        let userAnswers = [];
+        let timerSec = 0;
+        let timerInt = null;
+        let testStarted = false;
+
+        const $ = id => document.getElementById(id);
+
+        const welcome = $('welcomeScreen'),
+            regScr = $('studentRegScreen'),
+            mainScr = $('studentMainScreen');
+        const testScr = $('testScreen'),
+            resScr = $('resultScreen'),
+            histScr = $('studentHistoryScreen'),
+            msgScr = $('studentMessagesScreen');
+        const tLogin = $('teacherLoginScreen'),
+            tPanel = $('teacherPanelScreen');
+
+        const themeToggle = $('themeToggle'),
+            logoutBtn = $('logoutBtn');
+        const studentRole = $('studentRoleBtn'),
+            teacherRole = $('teacherRoleBtn');
+        const stName = $('studentName'),
+            stGroup = $('studentGroup'),
+            regBtn = $('registerStudentBtn'),
+            backReg = $('backFromRegBtn'),
+            regErr = $('regError');
+        const greet = $('studentGreeting'),
+            testList = $('testList'),
+            histBtn = $('studentHistoryBtn'),
+            msgBtn = $('studentMessagesBtn'),
+            messageBtn = $('studentMessageBtn');
+        const histList = $('historyList'),
+            backHist = $('backFromHistoryBtn');
+        const msgList = $('studentMessagesList'),
+            backMsg = $('backFromMessagesBtn');
+        const testTitle = $('testTitle'),
+            timerDisplay = $('testTimer'),
+            qContainer = $('questionsContainer'),
+            submitBtn = $('submitTestBtn');
+        const resContent = $('resultContent'),
+            backRes = $('backToStudentBtn');
+        const tLoginInp = $('teacherLogin'),
+            tPassInp = $('teacherPassword'),
+            tLoginBtn = $('teacherLoginBtn'),
+            backTLogin = $('backFromTeacherLoginBtn'),
+            tLoginErr = $('teacherLoginError');
+        const tContent = $('teacherContent');
+
+        const msgModal = $('messageModal');
+        const msgSubject = $('msgSubject');
+        const msgText = $('msgText');
+        const msgCancel = $('msgCancel');
+        const msgSend = $('msgSend');
+        const msgError = $('msgError');
+
+        const detailModal = $('detailModal');
+        const detailContent = $('detailContent');
+        const detailClose = $('detailClose');
+
+        // ======================================================================
+        // 4. ТЕМА
+        // ======================================================================
+        function setTheme(theme) {
+            document.body.classList.toggle('dark', theme === 'dark');
+            themeToggle.textContent = theme === 'dark' ? '☀️ Светлая' : '🌙 Тёмная';
+            localStorage.setItem('theme', theme);
+        }
+        (localStorage.getItem('theme') === 'dark') ? setTheme('dark') : setTheme('light');
+        themeToggle.onclick = () => setTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
+
+        // ======================================================================
+        // 5. ПОКАЗ ЭКРАНОВ
+        // ======================================================================
+        function show(id) {
+            document.querySelectorAll('#welcomeScreen,#studentRegScreen,#studentMainScreen,#testScreen,#resultScreen,#studentHistoryScreen,#studentMessagesScreen,#teacherLoginScreen,#teacherPanelScreen')
+                .forEach(el => el.classList.add('hidden'));
+            $(id).classList.remove('hidden');
+        }
+
+        function goWelcome() {
+            curUser = null;
+            sessionStorage.removeItem('currentUser');
+            show('welcomeScreen');
+            logoutBtn.classList.add('hidden');
+        }
+
+        // ======================================================================
+        // 6. СТУДЕНТ
+        // ======================================================================
+        studentRole.onclick = () => show('studentRegScreen');
+        backReg.onclick = goWelcome;
+
+        regBtn.onclick = function() {
+            const name = stName.value.trim(),
+                group = stGroup.value.trim();
+            if (!name || !group) { regErr.textContent = 'Заполните все поля!'; return; }
+            regErr.textContent = '';
+            let students = loadStudents();
+            let student = students.find(s => s.name === name && s.group === group);
+            if (!student) {
+                const id = Date.now().toString();
+                addStudent(id, name, group);
+                student = { id, name, group };
+            }
+            curUser = { id: student.id, name: student.name, group: student.group, role: 'student' };
+            sessionStorage.setItem('currentUser', JSON.stringify(curUser));
+            showStudentMain();
+        };
+
+        function showStudentMain() {
+            show('studentMainScreen');
+            logoutBtn.classList.remove('hidden');
+            greet.textContent = `Привет, ${curUser.name} (${curUser.group})`;
+            renderTests();
+        }
+
+        // ======================================================================
+        // 7. РЕНДЕР ТЕСТОВ
+        // ======================================================================
+        function renderTests() {
+            if (!curUser) { testList.innerHTML = '<p>Ошибка: пользователь не определён</p>'; return; }
+            const results = loadResults().filter(r => r.studentId === curUser.id);
+
+            let html = '';
+            TESTS.forEach(t => {
+                const res = results.find(r => r.testId === t.id);
+                const hasRes = !!res,
+                    passed = res ? res.passed : false;
+                let status = '',
+                    cls = '',
+                    locked = false,
+                    canStart = false;
+
+                if (hasRes) {
+                    if (passed) { status = '✅ Сдан';
+                        cls = 'passed';
+                        locked = true; } else { status = '❌ Не сдан';
+                        cls = 'failed';
+                        locked = true; }
+                } else { status = '📝 Доступен';
+                    cls = 'default';
+                    locked = false;
+                    canStart = true; }
+
+                html += `<div class="test-card${locked?' locked':''}" data-id="${t.id}" data-can="${canStart}">
+                    ${locked?'<div style="font-size:24px;margin-bottom:6px;">🔒</div>':''}
+                    <h4>${t.title}</h4>
+                    <p>${t.questions.length} вопросов</p>
+                    <span class="status ${cls}">${status}</span>
+                </div>`;
+            });
+            testList.innerHTML = html;
+
+            testList.querySelectorAll('.test-card').forEach(c => {
+                c.onclick = function(e) {
+                    const id = this.dataset.id;
+                    if (this.dataset.can === 'true') startTest(id);
+                    else alert('Этот тест уже пройден.');
+                };
+            });
+        }
+
+        // ======================================================================
+        // 8. ЗАПУСК ТЕСТА
+        // ======================================================================
+        function shuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function startTest(testId) {
+            const test = TESTS.find(t => t.id === testId);
+            if (!test) return;
+            curTest = test;
+            curQuestions = shuffle(test.questions.map(q => ({ ...q,
+                opts: shuffle(q.opts.slice())
+            })));
+            userAnswers = new Array(curQuestions.length).fill(null);
+            testStarted = true;
+            timerSec = 0;
+            clearInterval(timerInt);
+            timerInt = setInterval(() => {
+                timerSec++;
+                timerDisplay.textContent = `⏱ ${Math.floor(timerSec/60)}:${(timerSec%60).toString().padStart(2,'0')}`;
+            }, 1000);
+            show('testScreen');
+            testTitle.textContent = test.title;
+            renderQuestions();
+        }
+
+        function renderQuestions() {
+            let html = '';
+            curQuestions.forEach((q, i) => {
+                html += `<div class="question-card" data-q="${i}"><div class="question-text">${i+1}. ${q.q}</div><div class="options">`;
+                q.opts.forEach((o, j) => {
+                    const checked = userAnswers[i] === j ? 'checked' : '';
+                    html +=
+                        `<label class="${checked?'selected':''}"><input type="radio" name="q${i}" value="${j}" ${checked}> ${o}</label>`;
+                });
+                html += `</div></div>`;
+            });
+            qContainer.innerHTML = html;
+            qContainer.querySelectorAll('.options input[type="radio"]').forEach(inp => {
+                inp.onchange = function() {
+                    const idx = parseInt(this.name.replace('q', ''));
+                    userAnswers[idx] = parseInt(this.value);
+                    const parent = this.closest('.question-card');
+                    parent.querySelectorAll('.options label').forEach(l => l.classList.remove('selected'));
+                    this.closest('label').classList.add('selected');
+                };
+            });
+        }
+
+        // ======================================================================
+        // 9. ЗАВЕРШЕНИЕ ТЕСТА
+        // ======================================================================
+        submitBtn.onclick = function() {
+            if (!testStarted) return;
+            if (userAnswers.some(a => a === null) && !confirm('Вы ответили не на все вопросы. Завершить?')) return;
+            clearInterval(timerInt);
+            testStarted = false;
+            let correct = 0;
+            const details = curQuestions.map((q, i) => {
+                const ans = userAnswers[i];
+                const isCorr = ans === q.a;
+                if (isCorr) correct++;
+                return { question: q.q, userAnswer: ans !== null ? q.opts[ans] : 'не ответил',
+                    correctAnswer: q.opts[q.a], isCorrect: isCorr };
+            });
+            const total = curQuestions.length,
+                percent = Math.round((correct / total) * 100),
+                passed = percent >= 30;
+            const result = {
+                studentId: curUser.id,
+                testId: curTest.id,
+                testTitle: curTest.title,
+                date: new Date().toISOString(),
+                correct: correct,
+                total: total,
+                percent: percent,
+                passed: passed,
+                timeSeconds: timerSec,
+                detailsJson: JSON.stringify(details)
+            };
+            addResult(result);
+            showResult(correct, total, percent, passed, timerSec, details);
+        };
+
+        function showResult(correct, total, percent, passed, time, details) {
+            show('resultScreen');
+            const timeStr = `${Math.floor(time/60)} мин ${time%60} сек`;
+            let html = `<div class="text-center">
+                <div class="result-score">${percent}%</div>
+                <p style="font-size:20px;color:${passed?'#34c759':'#ff3b30'}">${passed?'✅ Тест сдан!':'❌ Тест не сдан (меньше 30%)'}</p>
+                <p style="font-size:18px;">Правильно: ${correct} из ${total}</p>
+                <p style="color:#8e8e93;">⏱ ${timeStr}</p>
+            </div><div class="result-detail"><h4 style="margin-bottom:12px;">Детализация</h4>`;
+            details.forEach((d, i) => {
+                html +=
+                    `<div class="result-detail-item"><strong>${i+1}.</strong> ${d.question}<br><span class="${d.isCorrect?'correct':'wrong'}">${d.isCorrect?'✅':'❌'} Ваш ответ: ${d.userAnswer} (правильный: ${d.correctAnswer})</span></div>`;
+            });
+            html += `</div>`;
+            resContent.innerHTML = html;
+        }
+        backRes.onclick = showStudentMain;
+
+        // ======================================================================
+        // 10. ИСТОРИЯ СТУДЕНТА
+        // ======================================================================
+        histBtn.onclick = function() {
+            const results = loadResults().filter(r => r.studentId === curUser.id);
+            if (!results.length) {
+                histList.innerHTML = '<p style="color:#8e8e93;">Вы ещё не проходили тесты.</p>';
+            } else {
+                histList.innerHTML = results.sort((a, b) => new Date(b.date) - new Date(a.date)).map(r => {
+                    const status = r.passed ? 'Сдан' : 'Не сдан';
+                    return `<div class="history-item"><strong>${r.testTitle}</strong><br><span class="details">Баллы: ${r.correct}/${r.total} (${r.percent}%)<br>Статус: <span style="color:${r.passed?'#34c759':'#ff3b30'}">${status}</span><br>Время: ${Math.floor(r.timeSeconds/60)} мин ${r.timeSeconds%60} сек<br>Дата: ${new Date(r.date).toLocaleString()}</span></div>`;
+                }).join('');
+            }
+            show('studentHistoryScreen');
+        };
+        backHist.onclick = showStudentMain;
+
+        // ======================================================================
+        // 11. СООБЩЕНИЯ СТУДЕНТА
+        // ======================================================================
+        msgBtn.onclick = function() {
+            const messages = loadMessages().filter(m => m.studentId === curUser.id);
+            let html = '';
+            if (!messages.length) {
+                html = '<p>Вы ещё не отправляли сообщений учителю.</p>';
+            } else {
+                messages.forEach(m => {
+                    const status = m.read ? '✅ Прочитано' : '🟡 Не прочитано';
+                    html +=
+                        `<div class="history-item"><strong>📩 ${m.subject}</strong><br><span class="details">${m.text}<br><span style="color:${m.read?'#34c759':'#ff9500'}">${status}</span><br>Отправлено: ${new Date(m.date).toLocaleString()}</span></div>`;
+                });
+            }
+            msgList.innerHTML = html;
+            show('studentMessagesScreen');
+        };
+        backMsg.onclick = showStudentMain;
+
+        // ======================================================================
+        // 12. ОТПРАВКА СООБЩЕНИЯ УЧИТЕЛЮ
+        // ======================================================================
+        messageBtn.onclick = function() {
+            msgSubject.value = '';
+            msgText.value = '';
+            msgError.textContent = '';
+            msgModal.classList.add('show');
+        };
+
+        msgCancel.onclick = function() {
+            msgModal.classList.remove('show');
+        };
+
+        msgSend.onclick = function() {
+            console.log('📨 Кнопка "Отправить" нажата');
+            const subject = msgSubject.value.trim();
+            const text = msgText.value.trim();
+            if (!subject || !text) {
+                msgError.textContent = 'Заполните тему и текст сообщения.';
+                return;
+            }
+            if (!curUser) {
+                msgError.textContent = 'Вы не авторизованы.';
+                return;
+            }
+
+            if (dbReady) {
+                const saved = addMessage(curUser.id, subject, text);
+                if (saved) {
+                    alert('✅ Сообщение отправлено. Оно появится у учителя после обновления страницы.');
+                    msgModal.classList.remove('show');
+                    msgError.textContent = '';
+                    return;
+                }
+            }
+
+            const saved = saveMessageFallback(curUser.id, subject, text);
+            if (saved) {
+                alert('✅ Сообщение отправлено. Оно появится у учителя после обновления страницы.');
+                msgModal.classList.remove('show');
+                msgError.textContent = '';
+            } else {
+                msgError.textContent = 'Ошибка отправки. Проверьте консоль.';
+            }
+        };
+
+        // ======================================================================
+        // 13. УЧИТЕЛЬ
+        // ======================================================================
+        teacherRole.onclick = () => show('teacherLoginScreen');
+        backTLogin.onclick = goWelcome;
+
+        tLoginBtn.onclick = function() {
+            if (tLoginInp.value.trim() === 'teacher' && tPassInp.value.trim() === 'teacher123') {
+                tLoginErr.textContent = '';
+                curUser = { role: 'teacher' };
+                sessionStorage.setItem('currentUser', JSON.stringify(curUser));
+                showTeacher();
+            } else tLoginErr.textContent = 'Неверный логин или пароль';
+        };
+
+        function showTeacher() {
+            show('teacherPanelScreen');
+            logoutBtn.classList.remove('hidden');
+            renderTeacher('results');
+            document.querySelectorAll('#teacherPanelScreen .tab-btn').forEach(b => {
+                b.onclick = function() {
+                    document.querySelectorAll('#teacherPanelScreen .tab-btn').forEach(x => x.classList.remove(
+                        'active'));
+                    this.classList.add('active');
+                    renderTeacher(this.dataset.tab);
+                };
+            });
+        }
+
+        function renderTeacher(tab) {
+            if (tab === 'results') renderTeacherResults();
+            else if (tab === 'messages') renderTeacherMessages();
+        }
+
+        // ======================================================================
+        // 14. УЧИТЕЛЬ: РЕЗУЛЬТАТЫ
+        // ======================================================================
+        function renderTeacherResults() {
+            const students = loadStudents();
+            const results = loadResults();
+            let html = '';
+            if (!students.length) {
+                html = '<p>Нет зарегистрированных студентов.</p>';
+            } else {
+                html = `<table class="stats-table"><thead><tr><th>ФИО</th><th>Группа</th><th>Тест</th><th>Баллы</th><th>%</th><th>Статус</th><th>Время</th><th colspan="2">Действие</th></tr></thead><tbody>`;
+                students.forEach(s => {
+                    const sr = results.filter(r => r.studentId === s.id);
+                    if (!sr.length) {
+                        html +=
+                            `<tr><td>${s.name}</td><td>${s.group}</td><td colspan="7">Тестов не проходил</td></tr>`;
+                    } else {
+                        sr.forEach(r => {
+                            const status = r.passed ? 'Сдан' : 'Не сдан';
+                            const color = r.passed ? '#34c759' : '#ff3b30';
+                            html +=
+                                `<tr><td>${s.name}</td><td>${s.group}</td><td>${r.testTitle}</td><td>${r.correct}/${r.total}</td><td>${r.percent}%</td><td style="color:${color}">${status}</td><td>${Math.floor(r.timeSeconds/60)} мин ${r.timeSeconds%60} сек</td>
+                                <td><button class="detail-btn" data-detail='${r.detailsJson}' data-student="${s.name}" data-test="${r.testTitle}">📋 Детали</button></td>
+                                <td><button class="delete-btn" data-key="${s.id}_${r.date}">🗑️</button></td></tr>`;
+                        });
+                    }
+                });
+                html += `</tbody></table>`;
+            }
+            // Добавляем кнопку "Скачать БД" только для учителя
+            tContent.innerHTML = html + `<button class="btn btn-export mt-20" id="exportDbBtn">📥 Скачать БД</button>`;
+            document.getElementById('exportDbBtn').onclick = exportDatabase;
+
+            tContent.querySelectorAll('.detail-btn').forEach(b => {
+                b.onclick = function() {
+                    const detailsJson = this.dataset.detail;
+                    const studentName = this.dataset.student;
+                    const testTitle = this.dataset.test;
+                    try {
+                        const details = JSON.parse(detailsJson);
+                        let content = `<p><strong>Студент:</strong> ${studentName}</p><p><strong>Тест:</strong> ${testTitle}</p><hr>`;
+                        details.forEach((d, i) => {
+                            const icon = d.isCorrect ? '✅' : '❌';
+                            const cls = d.isCorrect ? 'correct' : 'wrong';
+                            content +=
+                                `<div style="margin-bottom:8px;"><strong>${i+1}. ${d.question}</strong><br>Ваш ответ: <span class="${cls}">${d.userAnswer}</span> (правильный: ${d.correctAnswer})</div>`;
+                        });
+                        detailContent.innerHTML = content;
+                        detailModal.classList.add('show');
+                    } catch (e) {
+                        alert('Ошибка загрузки деталей.');
+                    }
+                };
+            });
+
+            tContent.querySelectorAll('.delete-btn').forEach(b => {
+                b.onclick = function() {
+                    const [sid, date] = this.dataset.key.split('_');
+                    if (confirm('Удалить этот результат?')) {
+                        deleteResult(sid, date);
+                        renderTeacher('results');
+                    }
+                };
+            });
+        }
+
+        detailClose.onclick = function() {
+            detailModal.classList.remove('show');
+        };
+
+        // ======================================================================
+        // 14.1 ЭКСПОРТ БАЗЫ ДАННЫХ (только для учителя)
+        // ======================================================================
+        function exportDatabase() {
+            if (!dbReady) {
+                alert('База данных ещё не загружена.');
+                return;
+            }
+            try {
+                const data = db.export();
+                const blob = new Blob([data], { type: 'application/x-sqlite3' });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = 'database.db';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(link.href);
+                alert('✅ База данных успешно экспортирована в файл database.db');
+            } catch (e) {
+                alert('Ошибка экспорта базы данных: ' + e.message);
+            }
+        }
+
+        // ======================================================================
+        // 15. УЧИТЕЛЬ: СООБЩЕНИЯ (с кнопкой удаления)
+        // ======================================================================
+        function renderTeacherMessages() {
+            syncFallbackMessages();
+            const messages = loadMessages();
+            const students = loadStudents();
+            let html = '';
+            if (!messages.length) {
+                html = '<p>Нет сообщений от студентов.</p>';
+            } else {
+                html = `<table class="stats-table"><thead><tr><th>Студент</th><th>Тема</th><th>Текст</th><th>Дата</th><th>Статус</th><th colspan="2">Действие</th></tr></thead><tbody>`;
+                messages.forEach(m => {
+                    const student = students.find(s => s.id === m.studentId);
+                    const sName = student ? student.name : m.studentId;
+                    const readStatus = m.read ? '✅ Прочитано' : '🟡 Не прочитано';
+                    html +=
+                        `<tr><td>${sName}</td><td>${m.subject}</td><td>${m.text}</td><td>${new Date(m.date).toLocaleString()}</td><td>${readStatus}</td>
+                        <td><button class="btn-small btn-info" data-id="${m.id}">📩 Отметить прочитанным</button></td>
+                        <td><button class="btn-small btn-danger" data-del="${m.id}">🗑️ Удалить</button></td></tr>`;
+                });
+                html += `</tbody></table>`;
+            }
+            tContent.innerHTML = html;
+
+            tContent.querySelectorAll('[data-id]').forEach(b => {
+                b.onclick = function() {
+                    const id = this.dataset.id;
+                    markMessageRead(id);
+                    renderTeacher('messages');
+                };
+            });
+
+            tContent.querySelectorAll('[data-del]').forEach(b => {
+                b.onclick = function() {
+                    const id = this.dataset.del;
+                    if (confirm('Удалить это сообщение?')) {
+                        deleteMessage(id);
+                        renderTeacher('messages');
+                    }
+                };
+            });
+        }
+
+        // ======================================================================
+        // 16. ВЫХОД
+        // ======================================================================
+        logoutBtn.onclick = function() {
+            if (testStarted) { clearInterval(timerInt);
+                testStarted = false; }
+            goWelcome();
+        };
+
+        // ======================================================================
+        // 17. ИНИЦИАЛИЗАЦИЯ ПРИЛОЖЕНИЯ
+        // ======================================================================
+        (async function init() {
+            await initDB();
+            syncFallbackMessages();
+            const saved = sessionStorage.getItem('currentUser');
+            if (saved) {
+                try {
+                    const u = JSON.parse(saved);
+                    if (u.role === 'student') {
+                        curUser = u;
+                        showStudentMain();
+                    } else if (u.role === 'teacher') {
+                        curUser = u;
+                        showTeacher();
+                    }
+                } catch (e) {}
+            }
+            if (!sessionStorage.getItem('currentUser')) {
+                goWelcome();
+            }
+        })();
+    </script>
+</body>
+</html>
